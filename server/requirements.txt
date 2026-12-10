@@ -1,0 +1,8 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+numpy>=1.24
+soundfile>=0.12
+psutil>=5.9
+demucs>=4.0.1
+# torch / torchaudio 需按显卡单独安装，见 README 的说明

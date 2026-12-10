@@ -1,0 +1,14 @@
+{
+  "name": "musicsplit-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MusicSplit 本地网关与 Web 控制台：托管分离引擎、代理 API、供 WPF 与安卓连接",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "dev": "node --watch server/index.mjs"
+  }
+}

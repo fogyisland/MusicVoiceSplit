@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MusicSplit · 人声伴奏分离</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="aurora" aria-hidden="true">
+      <span class="blob blob-a"></span>
+      <span class="blob blob-b"></span>
+      <span class="blob blob-c"></span>
+    </div>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" role="img">
+            <path d="M6 20V12M12 24V8M18 22V10M24 18V14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>MusicSplit</h1>
+          <p>人声 · 伴奏 分离控制台</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="status-pill" id="enginePill" data-state="unknown">
+          <span class="dot"></span>
+          <span id="engineText">正在检测引擎…</span>
+        </div>
+        <button class="ghost-btn" id="openSettings" type="button">引擎设置</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel upload-panel">
+        <div class="panel-head">
+          <h2>1 · 选择文件</h2>
+          <span class="hint" id="limitHint">支持 MP3 / WAV / FLAC / M4A / MP4…</span>
+        </div>
+
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <input id="fileInput" type="file" accept="audio/*,video/*" hidden />
+          <svg class="drop-icon" viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M24 32V12m0 0-7 7m7-7 7 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            <path d="M10 30v5a4 4 0 0 0 4 4h20a4 4 0 0 0 4-4v-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none" />
+          </svg>
+          <p class="drop-title">拖拽音频到这里，或点击选择</p>
+          <p class="drop-sub" id="dropSub">也可以直接从资源管理器拖入</p>
+        </label>
+
+        <div class="file-card" id="fileCard" hidden>
+          <div class="file-meta">
+            <strong id="fileName">—</strong>
+            <span id="fileDetail">—</span>
+          </div>
+          <button class="icon-btn" id="clearFile" type="button" title="移除文件">✕</button>
+        </div>
+
+        <div class="panel-head">
+          <h2>2 · 分离设置</h2>
+        </div>
+        <div class="options">
+          <div class="field">
+            <span class="field-label">音轨</span>
+            <div class="segmented" id="stemMode">
+              <button type="button" data-value="vocals" class="active">人声 + 伴奏</button>
+              <button type="button" data-value="four">人声/鼓/贝斯/其他</button>
+              <button type="button" data-value="six">6 轨·含吉他/钢琴</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label">输出格式</span>
+            <div class="segmented" id="outputFormat">
+              <button type="button" data-value="wav" class="active">WAV</button>
+              <button type="button" data-value="flac">FLAC</button>
+              <button type="button" data-value="mp3">MP3</button>
+            </div>
+          </div>
+        </div>
+
+        <button class="primary-btn" id="startBtn" type="button" disabled>
+          <span class="btn-label">开始分离</span>
+          <span class="spinner" hidden></span>
+        </button>
+        <p class="footnote" id="startHint">请先选择文件</p>
+      </section>
+
+      <section class="panel result-panel">
+        <div class="panel-head">
+          <h2>3 · 分离结果</h2>
+          <button class="ghost-btn small" id="cancelBtn" type="button" hidden>取消任务</button>
+        </div>
+
+        <div class="idle" id="idleState">
+          <div class="idle-art" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <p>上传文件后，这里会显示分离进度与音轨播放器。</p>
+        </div>
+
+        <div class="progress-block" id="progressBlock" hidden>
+          <div class="progress-head">
+            <span id="stageText">准备中…</span>
+            <span id="progressText">0%</span>
+          </div>
+          <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+          <p class="progress-sub" id="progressSub"></p>
+        </div>
+
+        <div class="error-block" id="errorBlock" hidden>
+          <strong>分离失败</strong>
+          <p id="errorText"></p>
+        </div>
+
+        <div class="stems" id="stemList"></div>
+
+        <details class="history" id="historyPanel">
+          <summary>最近任务</summary>
+          <div class="history-list" id="historyList">
+            <p class="muted">暂无记录</p>
+          </div>
+        </details>
+      </section>
+    </main>
+
+    <dialog class="modal" id="settingsDialog">
+      <form method="dialog" class="modal-body">
+        <header class="modal-head">
+          <h2>引擎设置</h2>
+          <button value="close" class="icon-btn" type="submit" aria-label="关闭">✕</button>
+        </header>
+
+        <div class="modal-grid">
+          <label class="field">
+            <span class="field-label">引擎地址</span>
+            <input id="cfgEngineHost" type="text" placeholder="127.0.0.1" />
+          </label>
+          <label class="field">
+            <span class="field-label">引擎端口</span>
+            <input id="cfgEnginePort" type="number" min="1" max="65535" placeholder="8710" />
+          </label>
+          <label class="field wide">
+            <span class="field-label">Python 解释器（留空自动查找 .venv 或 PATH）</span>
+            <input id="cfgEnginePython" type="text" placeholder="C:\Python310\python.exe" />
+          </label>
+          <label class="field wide checkbox-field">
+            <input id="cfgAutoStart" type="checkbox" />
+            <span>网关启动时自动拉起分离引擎</span>
+          </label>
+        </div>
+
+        <div class="engine-actions">
+          <button class="ghost-btn" id="btnEngineStart" type="button">启动引擎</button>
+          <button class="ghost-btn" id="btnEngineStop" type="button">停止引擎</button>
+          <button class="ghost-btn" id="btnEngineRestart" type="button">重启引擎</button>
+          <button class="primary-btn small" id="btnSaveConfig" type="button">保存设置</button>
+        </div>
+
+        <div class="lan-box">
+          <h3>局域网访问地址</h3>
+          <ul id="lanList"><li class="muted">检测中…</li></ul>
+          <p class="muted small">WPF 与安卓端填写上面任一地址即可连接到本机分离引擎。</p>
+        </div>
+
+        <details class="log-box">
+          <summary>引擎日志</summary>
+          <pre id="engineLogs">—</pre>
+        </details>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

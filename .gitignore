@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 引擎数据与模型产物
+server/data/
+
+# Node
+node_modules/
+nodejs/data/
+
+# .NET
+bin/
+obj/
+*.user
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/.kotlin/
+android/buildSrc/build/
+.gradle/
+*.apk
+*.aab
+
+# 测试产物
+shots/
+*.png.tmp
+
+# 系统
+Thumbs.db
+.DS_Store
