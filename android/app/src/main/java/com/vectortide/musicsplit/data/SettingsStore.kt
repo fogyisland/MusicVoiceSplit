@@ -16,6 +16,7 @@ class SettingsStore(private val context: Context) {
 
     companion object {
         private val KEY_SERVER_URL = stringPreferencesKey("server_url")
+        private val KEY_AUTH_TOKEN = stringPreferencesKey("auth_token")
         private val KEY_STEM_MODE = stringPreferencesKey("stem_mode")
         private val KEY_FORMAT = stringPreferencesKey("output_format")
         private val KEY_AUTO_CONNECT = booleanPreferencesKey("auto_connect")
@@ -25,6 +26,7 @@ class SettingsStore(private val context: Context) {
 
     data class Snapshot(
         val serverUrl: String,
+        val authToken: String = "",
         val stemMode: String,
         val outputFormat: String,
         val autoConnect: Boolean,
@@ -38,6 +40,7 @@ class SettingsStore(private val context: Context) {
         val prefs = context.settingsStore.data.first()
         return Snapshot(
             serverUrl = prefs[KEY_SERVER_URL] ?: defaultServerUrl,
+            authToken = prefs[KEY_AUTH_TOKEN] ?: "",
             stemMode = prefs[KEY_STEM_MODE] ?: "vocals",
             outputFormat = prefs[KEY_FORMAT] ?: "wav",
             autoConnect = prefs[KEY_AUTO_CONNECT] ?: true,
@@ -48,6 +51,10 @@ class SettingsStore(private val context: Context) {
 
     suspend fun saveServerUrl(url: String) {
         context.settingsStore.edit { prefs -> prefs[KEY_SERVER_URL] = url }
+    }
+
+    suspend fun saveAuthToken(token: String) {
+        context.settingsStore.edit { prefs -> prefs[KEY_AUTH_TOKEN] = token.trim() }
     }
 
     suspend fun saveStemMode(mode: String) {

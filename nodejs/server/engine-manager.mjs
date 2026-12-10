@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { SERVER_ROOT, engineBaseUrl } from "./config.mjs";
+import { SERVER_ROOT, NODE_ROOT, engineBaseUrl } from "./config.mjs";
 
 const MAX_LOG_LINES = 300;
 const HEALTH_TIMEOUT_MS = 2500;
@@ -123,6 +123,10 @@ export class EngineManager {
           MUSICSPLIT_PORT: String(config.enginePort),
           MUSICSPLIT_SERVICE_NAME: config.serviceName,
           MUSICSPLIT_DISCOVERY_PORT: String(config.discoveryPort),
+          // 存在 auth.json 时启用 Token 鉴权与任务隔离
+          ...(existsSync(join(NODE_ROOT, "data", "auth.json"))
+            ? { MUSICSPLIT_AUTH_FILE: join(NODE_ROOT, "data", "auth.json") }
+            : {}),
         },
         windowsHide: true,
         stdio: ["ignore", "pipe", "pipe"],

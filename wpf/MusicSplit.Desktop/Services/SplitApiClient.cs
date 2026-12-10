@@ -54,6 +54,14 @@ public sealed class SplitApiClient : IDisposable
 
     public bool HasBaseAddress => BaseUri is not null;
 
+    /// <summary>设置访问令牌；传空字符串清除（服务未开启鉴权时无需设置）。</summary>
+    public void SetAuthToken(string token)
+    {
+        _http.DefaultRequestHeaders.Authorization = string.IsNullOrWhiteSpace(token)
+            ? null
+            : new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token.Trim());
+    }
+
     // ---------------- 健康检查 ----------------
 
     public async Task<T> GetJsonAsync<T>(string path, CancellationToken cancellationToken = default) where T : class

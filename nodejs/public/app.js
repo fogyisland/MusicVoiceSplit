@@ -46,7 +46,63 @@ const el = {
   engineLogs: document.getElementById("engineLogs"),
   limitHint: document.getElementById("limitHint"),
   toast: document.getElementById("toast"),
+  authDialog: document.getElementById("authDialog"),
+  authInput: document.getElementById("authTokenInput"),
+  authSave: document.getElementById("authSave"),
 };
+
+// ---------------- 访问令牌 ----------------
+
+function getToken() {
+  return localStorage.getItem("msToken") ?? "";
+}
+
+function setToken(value) {
+  if (value) {
+    localStorage.setItem("msToken", value.trim());
+  } else {
+    localStorage.removeItem("msToken");
+  }
+}
+
+/** 为 /api 请求附加 Authorization 头。 */
+function withAuth(options = {}) {
+  const token = getToken();
+  if (!token) return options;
+  return { ...options, headers: { ...(options.headers ?? {}), Authorization: `Bearer ${token}` } };
+}
+
+function showAuthDialog() {
+  el.authDialog.hidden = false;
+  el.authInput.focus();
+}
+
+function hideAuthDialog() {
+  el.authDialog.hidden = true;
+}
+
+el.authSave.addEventListener("click", () => {
+  const value = el.authInput.value.trim();
+  if (!value) {
+    toast("请输入访问令牌", "error");
+    return;
+  }
+  setToken(value);
+  el.authInput.value = "";
+  hideAuthDialog();
+  toast("令牌已保存");
+  refreshEngine();
+  loadHistory();
+});
+
+async function apiFetch(url, options = {}) {
+  const response = await fetch(url, withAuth(options));
+  if (response.status === 401) {
+    showAuthDialog("请输入访问令牌");
+    throw new Error("需要访问令牌（登录后自动重试）");
+  }
+  return response;
+}
 
 function formatBytes(bytes) {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
@@ -109,6 +165,10 @@ async function refreshEngine() {
     }
     const data = await response.json();
     state.engine = { reachable: true, data };
+    // 服务开启鉴权且本地还没有令牌时，弹出登录框
+    if (data.auth_required && !getToken()) {
+      showAuthDialog("本服务已开启访问控制，请输入访问令牌");
+    }
     const engine = data.engine ?? {};
     if (data.limits?.max_upload_mb) {
       el.limitHint.textContent = `单文件上限 ${data.limits.max_upload_mb} MB · ${data.limits.formats.join(" / ").toUpperCase()}`;
@@ -350,7 +410,7 @@ function subscribeJob(jobId) {
   }
   const tick = async () => {
     try {
-      const response = await fetch(`/api/jobs/${jobId}`, { cache: "no-store" });
+      const response = await apiFetch(`/api/jobs/${jobId}`);
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
@@ -377,6 +437,10 @@ function uploadFile(file, formData) {
     state.uploadXhr = xhr;
     xhr.open("POST", "/api/jobs");
     xhr.responseType = "json";
+    const token = getToken();
+    if (token) {
+      xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    }
 
     xhr.upload.addEventListener("progress", (event) => {
       if (!event.lengthComputable) return;
@@ -464,7 +528,7 @@ el.cancelBtn.addEventListener("click", async () => {
     return;
   }
   try {
-    await fetch(`/api/jobs/${state.jobId}/cancel`, { method: "POST" });
+    await apiFetch(`/api/jobs/${state.jobId}/cancel`, { method: "POST" });
     toast("已请求取消");
   } catch (error) {
     toast(`取消失败: ${error.message}`, "error");
@@ -475,7 +539,7 @@ el.cancelBtn.addEventListener("click", async () => {
 
 async function loadHistory() {
   try {
-    const response = await fetch("/api/jobs?limit=12", { cache: "no-store" });
+    const response = await apiFetch("/api/jobs?limit=12");
     if (!response.ok) return;
     const { jobs } = await response.json();
     el.historyList.innerHTML = "";

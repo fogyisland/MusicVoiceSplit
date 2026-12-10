@@ -358,6 +358,7 @@ $env:Path = "$root\sdk\platform-tools;$root\sdk\emulator;$env:Path"
 | `MUSICSPLIT_KEEP_JOBS` | `200` |
 | `MUSICSPLIT_FFMPEG` | 自动查找 |
 | `MUSICSPLIT_WARM_UP` | `1`（启动即后台加载模型；设 `0` 改回首个任务时才加载） |
+| `MUSICSPLIT_AUTH_FILE` | 空（鉴权文件路径；网关检测到 `nodejs/data/auth.json` 时自动设置，开启 Token 登录与按用户隔离任务） |
 
 ### 网关
 
@@ -450,3 +451,22 @@ $env:Path = "$root\sdk\platform-tools;$root\sdk\emulator;$env:Path"
 | `wpf ... --capture <png>` | WPF 界面截图（需 `MUSICSPLIT_DEV_TOOLS=1`） | — |
 
 `smoke_test.py` 支持 `MUSICSPLIT_BASE` 环境变量切换引擎/网关。
+
+
+### Token 鉴权与任务隔离（商业部署）
+
+设置鉴权文件后（网关启动时自动检测 `nodejs/data/auth.json`），所有 `/api/*`
+接口要求 `Authorization: Bearer <token>`，任务按用户隔离：
+
+```bash
+# 在 nodejs/ 目录下管理用户（auth.json 存在即启用鉴权；删除文件即关闭）
+node scripts/auth-user.mjs add <用户名>     # 创建用户，打印一次性 token（msk_ 前缀）
+node scripts/auth-user.mjs remove <用户名>  # 删除用户（立即生效，引擎热加载）
+node scripts/auth-user.mjs list             # 列出用户（token 打码）
+```
+
+- Web 控制台：访问时弹出登录框，粘贴 token 即可（localStorage 记住）
+- WPF / Android：连接区新增「访问令牌」输入框，填写后保存
+- 每个用户只能看到/操作自己提交的任务；历史匿名任务仅关闭鉴权时可见
+- 公网部署：用 Nginx/Caddy 反代 HTTPS（网关只提供 HTTP），配合鉴权文件使用
+- 关闭鉴权：删除 `nodejs/data/auth.json` 后重启网关

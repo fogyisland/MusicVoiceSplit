@@ -43,6 +43,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         _settings = _settingsStore.Load();
         _serverUrl = _settings.ServerUrl;
+        _authToken = _settings.AuthToken;
         _player.Volume = _settings.Volume;
         _volumeText = $"{_settings.Volume * 100:F0}%";
         _player.MediaOpened += OnMediaOpened;
@@ -100,6 +101,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 EngineStatus = "未连接";
                 StatusDetail = "地址已修改，请重新连接。";
                 StartCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    private string _authToken;
+
+    public string AuthToken
+    {
+        get => _authToken;
+        set
+        {
+            if (SetProperty(ref _authToken, value))
+            {
+                _api.SetAuthToken(value);
+                IsConnected = false;
+                EngineStatus = "未连接";
+                StatusDetail = "令牌已修改，请重新连接。";
             }
         }
     }
@@ -512,6 +530,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
 
             _api.SetBaseAddress(uri);
+            _api.SetAuthToken(AuthToken);
             var health = await _api.GetHealthAsync(_lifetime.Token).ConfigureAwait(true);
             IsConnected = true;
             DeviceLabel = string.IsNullOrWhiteSpace(health.Engine.Device)
@@ -520,6 +539,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             EngineStatus = health.Engine.Ready ? "引擎就绪" : "引擎加载中";
             StatusDetail = $"模型 {health.Engine.Model} · {health.Engine.SampleRate} Hz · 上限 {health.Limits.MaxUploadMb} MB";
             _settings.ServerUrl = ServerUrl!.Trim();
+            _settings.AuthToken = AuthToken?.Trim() ?? string.Empty;
             PersistSettings();
             await LoadHistoryAsync(_lifetime.Token).ConfigureAwait(true);
         }

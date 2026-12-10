@@ -69,6 +69,7 @@ class ServerConfig:
     ffmpeg: str = ""
     max_concurrent: int = 1
     warm_up_on_start: bool = True
+    auth_file: str = ""
     service_name: str = "MusicSplit"
 
     @classmethod
@@ -89,6 +90,7 @@ class ServerConfig:
             ffmpeg=ffmpeg,
             max_concurrent=_env_int("MUSICSPLIT_MAX_CONCURRENT", 1),
             warm_up_on_start=_env_str("MUSICSPLIT_WARM_UP", "1").lower() not in ("0", "false", "no", "off"),
+            auth_file=_env_str("MUSICSPLIT_AUTH_FILE", ""),
             service_name=_env_str("MUSICSPLIT_SERVICE_NAME", "MusicSplit"),
         )
         config.data_dir.mkdir(parents=True, exist_ok=True)

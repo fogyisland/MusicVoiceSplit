@@ -60,6 +60,13 @@
                                      HorizontalContentAlignment="Left"
                                      ToolTip="服务地址：网关默认 8711，直连分离引擎 8710" />
                         </Border>
+                        <Border Background="#14FFFFFF" CornerRadius="8" Width="170" Height="32" Margin="6,0,0,0">
+                            <TextBox Style="{StaticResource InputBox}" Height="32"
+                                     Text="{Binding AuthToken, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     VerticalContentAlignment="Center"
+                                     HorizontalContentAlignment="Left"
+                                     ToolTip="访问令牌：服务未开启鉴权时留空" />
+                        </Border>
                         <Button Content="连接" Style="{StaticResource GhostButton}" Margin="6,0,0,0"
                                 Command="{Binding ConnectCommand}" />
                     </StackPanel>

@@ -50,6 +50,21 @@ class SplitApiClient {
     var baseUrl: String = ""
         private set
 
+    @Volatile
+    private var authToken: String = ""
+
+    /** 设置访问令牌；服务未开启鉴权时留空即可。 */
+    fun setAuthToken(value: String) {
+        authToken = value.trim()
+    }
+
+    private fun applyAuth(builder: Request.Builder): Request.Builder {
+        if (authToken.isNotBlank()) {
+            builder.header("Authorization", "Bearer $authToken")
+        }
+        return builder
+    }
+
     fun setBaseUrl(value: String) {
         baseUrl = value.trimEnd('/')
     }
@@ -59,7 +74,7 @@ class SplitApiClient {
     private fun buildUrl(path: String): String = "${baseUrl}${path}"
 
     suspend fun getHealth(): HealthInfo = withContext(Dispatchers.IO) {
-        val json = execute(Request.Builder().url(buildUrl("/api/health")).get().build())
+        val json = execute(applyAuth(Request.Builder().url(buildUrl("/api/health")).get()).build())
         val root = JSONObject(json)
         val engine = root.optJSONObject("engine") ?: JSONObject()
         val limits = root.optJSONObject("limits") ?: JSONObject()
@@ -109,10 +124,10 @@ class SplitApiClient {
             .addFormDataPart("output_format", outputFormat)
             .build()
 
-        val request = Request.Builder()
+        val request = applyAuth(Request.Builder()
             .url(buildUrl("/api/jobs"))
             .post(multipart)
-            .build()
+        ).build()
 
         val json = executeWith(uploadClient, request)
         // 服务端返回 {"job": {...}}，必须取出内层对象
@@ -130,14 +145,14 @@ class SplitApiClient {
         if (jobId.isBlank()) {
             throw ApiException("任务编号为空，请重新提交分离")
         }
-        val json = execute(Request.Builder().url(buildUrl("/api/jobs/$jobId")).get().build())
+        val json = execute(applyAuth(Request.Builder().url(buildUrl("/api/jobs/$jobId")).get()).build())
         val jobObject = JSONObject(json).optJSONObject("job")
             ?: throw ApiException("返回数据缺少 job 字段")
         parseJob(jobObject)
     }
 
     suspend fun listJobs(limit: Int = 12): List<JobDto> = withContext(Dispatchers.IO) {
-        val json = execute(Request.Builder().url(buildUrl("/api/jobs?limit=$limit")).get().build())
+        val json = execute(applyAuth(Request.Builder().url(buildUrl("/api/jobs?limit=$limit")).get()).build())
         val array = JSONObject(json).optJSONArray("jobs") ?: JSONArray()
         buildList {
             for (index in 0 until array.length()) {
@@ -148,18 +163,18 @@ class SplitApiClient {
     }
 
     suspend fun cancelJob(jobId: String) = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
+        val request = applyAuth(Request.Builder()
             .url(buildUrl("/api/jobs/$jobId/cancel"))
             .post(ByteArray(0).toRequestBody(null))
-            .build()
+        ).build()
         execute(request)
     }
 
     suspend fun deleteJob(jobId: String) = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
+        val request = applyAuth(Request.Builder()
             .url(buildUrl("/api/jobs/$jobId"))
             .delete()
-            .build()
+        ).build()
         execute(request)
     }
 
@@ -205,10 +220,10 @@ class SplitApiClient {
         sink: java.io.OutputStream,
         onProgress: ((Float) -> Unit)? = null,
     ): Unit = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
+        val request = applyAuth(Request.Builder()
             .url(buildUrl("/api/jobs/$jobId/files/$stem"))
             .get()
-            .build()
+        ).build()
         try {
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
@@ -263,6 +278,7 @@ class SplitApiClient {
                 ?.takeIf { it.isNotBlank() && it != "null" }
         }
         return detail ?: when (code) {
+            401 -> "访问令牌无效或未填写，请在连接区填入服务端发放的令牌"
             404 -> "任务不存在"
             409 -> "任务状态不允许此操作"
             413 -> "文件过大"

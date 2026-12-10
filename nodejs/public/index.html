@@ -173,6 +173,21 @@
     </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <div id="authDialog" hidden
+         style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:60;">
+      <div style="background:#171b26;border:1px solid #2a3040;border-radius:16px;padding:26px;width:min(92vw,380px);">
+        <h3 style="margin:0 0 6px;font-size:16px;">登录 MusicSplit</h3>
+        <p style="margin:0 0 14px;font-size:12.5px;color:#8b93a7;">本服务已开启访问控制，请粘贴管理员发放的访问令牌。</p>
+        <input id="authTokenInput" type="password" placeholder="访问令牌（msk_...）" autocomplete="off"
+               style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #2a3040;background:#0e1119;color:#eef1f7;font-size:13px;" />
+        <div style="display:flex;gap:10px;margin-top:14px;justify-content:flex-end;">
+          <button id="authSave" type="button"
+                  style="padding:8px 18px;border-radius:10px;border:0;background:#6c8cff;color:#fff;font-size:13px;cursor:pointer;">保存并连接</button>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="/app.js"></script>
   </body>
 </html>

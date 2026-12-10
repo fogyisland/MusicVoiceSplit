@@ -43,6 +43,7 @@ data class UiState(
     val statusDetail: String = "输入电脑端地址，或点击自动发现。",
     val deviceLabel: String = "—",
     val maxUploadMb: Int = 300,
+    val authToken: String = "",
     val stemMode: String = "vocals",
     val outputFormat: String = "wav",
     val pickedName: String = "",
@@ -96,17 +97,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val snapshot = runCatching { settingsStore.load() }.getOrElse {
                 // 存储异常不应阻塞启动
-                SettingsStore.Snapshot("", "vocals", "wav", true, 0.9f)
+                SettingsStore.Snapshot(
+                    serverUrl = "",
+                    stemMode = "vocals",
+                    outputFormat = "wav",
+                    autoConnect = true,
+                    volume = 0.9f,
+                )
             }
             _state.update {
                 it.copy(
                     serverUrl = snapshot.serverUrl,
+                    authToken = snapshot.authToken,
                     stemMode = snapshot.stemMode,
                     outputFormat = snapshot.outputFormat,
                 )
             }
             if (snapshot.serverUrl.isNotBlank()) {
                 api.setBaseUrl(snapshot.serverUrl)
+                api.setAuthToken(snapshot.authToken)
                 connect(showErrors = false)
             } else if (snapshot.autoConnect) {
                 // 没有保存地址时自动发现一次，降低上手成本
@@ -119,6 +128,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateServerUrl(value: String) {
         _state.update { it.copy(serverUrl = value, isConnected = false, engineLabel = "未连接") }
+    }
+
+    fun updateAuthToken(value: String) {
+        val token = value.trim()
+        api.setAuthToken(token)
+        _state.update { it.copy(authToken = token, isConnected = false, engineLabel = "未连接") }
+    }
+
+    /** 保存令牌到本地（点击输入框旁的「保存」或连接成功时调用）。 */
+    fun saveAuthToken() {
+        viewModelScope.launch { settingsStore.saveAuthToken(_state.value.authToken) }
     }
 
     fun connect(showErrors: Boolean = true, url: String? = null) {
@@ -135,6 +155,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _state.update { it.copy(isConnecting = true, errorMessage = "") }
             api.setBaseUrl(normalized)
+            api.setAuthToken(_state.value.authToken)
             try {
                 val health = api.getHealth()
                 val device = health.engine.device.ifBlank { "cpu" }.uppercase()
@@ -150,6 +171,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 settingsStore.saveServerUrl(normalized)
+                settingsStore.saveAuthToken(_state.value.authToken)
                 loadHistory()
                 restoreLastJob()
             } catch (error: ApiException) {

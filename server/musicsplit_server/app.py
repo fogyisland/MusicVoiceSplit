@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
+from .auth import TokenRegistry
 from .config import ServerConfig
 from .jobs import JobStatus, JobStore, OutputFormat, StemMode
 from .media import MediaError, decode_to_wav, probe_audio, which_ffmpeg
@@ -136,6 +137,24 @@ def create_app(config: Optional[ServerConfig] = None) -> FastAPI:
     app.state.config = settings
     app.state.store = store
     app.state.manager = manager
+    auth = TokenRegistry(settings.auth_file)
+    app.state.auth = auth
+
+    def _require_user(request: Request) -> str:
+        """鉴权开启时校验 token 并返回用户名；关闭时返回空串（完全开放）。"""
+        token = auth.extract_token(request)
+        user = auth.authenticate(token)
+        if user is None:
+            raise HTTPException(
+                status_code=401,
+                detail="需要有效的访问令牌：Authorization: Bearer <token>",
+            )
+        return user
+
+    def _ensure_visible(record, user: str) -> None:
+        """任务按用户隔离：鉴权开启时只能看到自己的任务（旧匿名任务仅开放模式可见）。"""
+        if auth.enabled and record.owner != user:
+            raise HTTPException(status_code=404, detail="任务不存在。")
 
     # ---------------- 基础信息 ----------------
 
@@ -149,6 +168,7 @@ def create_app(config: Optional[ServerConfig] = None) -> FastAPI:
             "status": "ok",
             "time": time.time(),
             "engine": engine,
+            "auth_required": auth.enabled,
             "limits": {
                 "max_upload_mb": settings.max_upload_mb,
                 "formats": [item.value for item in OutputFormat],
@@ -164,10 +184,12 @@ def create_app(config: Optional[ServerConfig] = None) -> FastAPI:
 
     @app.post("/api/jobs", status_code=201)
     async def create_job(
+        request: Request,
         file: UploadFile = File(..., description="待分离的音频或视频文件"),
         stem_mode: str = Form("vocals"),
         output_format: str = Form("wav"),
     ) -> JSONResponse:
+        user = _require_user(request)
         try:
             mode = StemMode(stem_mode)
         except ValueError as exc:
@@ -191,6 +213,7 @@ def create_app(config: Optional[ServerConfig] = None) -> FastAPI:
             output_format=fmt,
             model=settings.model,
             device=manager.status().get("device", settings.device),
+            owner=user,
         )
         job_dir = store.job_dir(record.job_id)
         upload_path = job_dir / f"source{suffix}"
@@ -236,22 +259,27 @@ def create_app(config: Optional[ServerConfig] = None) -> FastAPI:
         return JSONResponse(status_code=201, content={"job": current.to_public_dict()})
 
     @app.get("/api/jobs")
-    async def list_jobs(limit: int = Query(default=50, ge=1, le=200)) -> dict:
-        jobs = [job.to_public_dict() for job in store.list(limit)]
+    async def list_jobs(request: Request, limit: int = Query(default=50, ge=1, le=200)) -> dict:
+        user = _require_user(request)
+        jobs = [job.to_public_dict() for job in store.list(limit) if not auth.enabled or job.owner == user]
         return {"jobs": jobs, "count": len(jobs)}
 
     @app.get("/api/jobs/{job_id}")
-    async def get_job(job_id: str) -> dict:
+    async def get_job(job_id: str, request: Request) -> dict:
+        user = _require_user(request)
         record = store.get(job_id)
         if record is None:
             raise HTTPException(status_code=404, detail="任务不存在。")
+        _ensure_visible(record, user)
         return {"job": record.to_public_dict()}
 
     @app.post("/api/jobs/{job_id}/cancel")
-    async def cancel_job(job_id: str) -> dict:
+    async def cancel_job(job_id: str, request: Request) -> dict:
+        user = _require_user(request)
         record = store.get(job_id)
         if record is None:
             raise HTTPException(status_code=404, detail="任务不存在。")
+        _ensure_visible(record, user)
         if record.status in (JobStatus.DONE, JobStatus.FAILED, JobStatus.CANCELED):
             return {"job": record.to_public_dict(), "canceled": False}
         accepted = manager.cancel(job_id)
@@ -259,10 +287,12 @@ def create_app(config: Optional[ServerConfig] = None) -> FastAPI:
         return {"job": current.to_public_dict(), "canceled": accepted}
 
     @app.delete("/api/jobs/{job_id}")
-    async def delete_job(job_id: str) -> dict:
+    async def delete_job(job_id: str, request: Request) -> dict:
+        user = _require_user(request)
         record = store.get(job_id)
         if record is None:
             raise HTTPException(status_code=404, detail="任务不存在。")
+        _ensure_visible(record, user)
         if record.status == JobStatus.RUNNING:
             raise HTTPException(status_code=409, detail="任务正在运行，请先取消。")
         shutil.rmtree(store.job_dir(job_id), ignore_errors=True)
@@ -271,9 +301,11 @@ def create_app(config: Optional[ServerConfig] = None) -> FastAPI:
 
     @app.get("/api/jobs/{job_id}/events")
     async def job_events(job_id: str, request: Request, timeout: int = Query(default=1800, ge=30, le=7200)):
+        user = _require_user(request)
         record = store.get(job_id)
         if record is None:
             raise HTTPException(status_code=404, detail="任务不存在。")
+        _ensure_visible(record, user)
 
         async def stream() -> AsyncIterator[bytes]:
             deadline = time.time() + timeout
@@ -310,14 +342,18 @@ def create_app(config: Optional[ServerConfig] = None) -> FastAPI:
         )
 
     @app.get("/api/jobs/{job_id}/audio/{stem}")
-    async def stream_stem(job_id: str, stem: str):
+    async def stream_stem(job_id: str, stem: str, request: Request):
         """内联播放（不触发下载）。"""
+        user = _require_user(request)
         record, path, target = _resolve_stem(store, job_id, stem)
+        _ensure_visible(record, user)
         return FileResponse(path, media_type=_media_type(target.format))
 
     @app.get("/api/jobs/{job_id}/files/{stem}")
-    async def download_stem(job_id: str, stem: str):
+    async def download_stem(job_id: str, stem: str, request: Request):
+        user = _require_user(request)
         record, path, target = _resolve_stem(store, job_id, stem)
+        _ensure_visible(record, user)
         base_name = Path(record.source_name).stem or "track"
         filename = f"{base_name}-{STEM_FILE_NAME.get(stem, stem)}.{target.format}"
         return FileResponse(

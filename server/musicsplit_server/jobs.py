@@ -62,6 +62,7 @@ class JobRecord:
     channels: int = 0
     outputs: List[OutputFile] = field(default_factory=list)
     cancel_requested: bool = False
+    owner: str = ""
 
     @property
     def elapsed_sec(self) -> float:
@@ -188,7 +189,15 @@ class JobStore:
         except OSError as exc:
             print(f"[jobs] 无法删除目录 {directory}: {exc}")
 
-    def create(self, source_name: str, stem_mode: StemMode, output_format: OutputFormat, model: str, device: str) -> JobRecord:
+    def create(
+        self,
+        source_name: str,
+        stem_mode: StemMode,
+        output_format: OutputFormat,
+        model: str,
+        device: str,
+        owner: str = "",
+    ) -> JobRecord:
         job_id = uuid.uuid4().hex[:16]
         record = JobRecord(
             job_id=job_id,
@@ -197,6 +206,7 @@ class JobStore:
             output_format=output_format,
             model=model,
             device=device,
+            owner=owner,
         )
         with self._lock:
             self._jobs[job_id] = record

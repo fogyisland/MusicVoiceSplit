@@ -8,6 +8,7 @@ namespace MusicSplit.Desktop.Services;
 public sealed class AppSettings
 {
     public string ServerUrl { get; set; } = "http://127.0.0.1:8711";
+    public string AuthToken { get; set; } = string.Empty;
     public string LastStemMode { get; set; } = "vocals";
     public string LastOutputFormat { get; set; } = "wav";
     public string DownloadFolder { get; set; } = string.Empty;

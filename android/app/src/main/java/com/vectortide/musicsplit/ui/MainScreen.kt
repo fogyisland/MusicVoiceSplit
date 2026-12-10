@@ -162,6 +162,23 @@ fun MainScreen(viewModel: MainViewModel) {
                             cursorColor = Accent2,
                         ),
                     )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = state.authToken,
+                        onValueChange = viewModel::updateAuthToken,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("访问令牌（服务未开启鉴权可留空）", color = TextMuted, fontSize = 13.sp) },
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Accent,
+                            unfocusedBorderColor = BorderColor,
+                            focusedContainerColor = Color(0x0FFFFFFF),
+                            unfocusedContainerColor = Color(0x0FFFFFFF),
+                            cursorColor = Accent2,
+                        ),
+                    )
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         PrimaryButton(

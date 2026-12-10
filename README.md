@@ -269,3 +269,22 @@ WPF 还支持 `--capture <png>`，把界面渲染成图片用于视觉回归。
 
 - 分离算法使用 [Demucs](https://github.com/facebookresearch/demucs)（MIT）。
 - 请仅对你有权处理的音频使用本工具，遵守当地版权法规。
+
+
+### Token 鉴权与任务隔离（商业部署）
+
+设置鉴权文件后（网关启动时自动检测 `nodejs/data/auth.json`），所有 `/api/*`
+接口要求 `Authorization: Bearer <token>`，任务按用户隔离：
+
+```bash
+# 在 nodejs/ 目录下管理用户（auth.json 存在即启用鉴权；删除文件即关闭）
+node scripts/auth-user.mjs add <用户名>     # 创建用户，打印一次性 token（msk_ 前缀）
+node scripts/auth-user.mjs remove <用户名>  # 删除用户（立即生效，引擎热加载）
+node scripts/auth-user.mjs list             # 列出用户（token 打码）
+```
+
+- Web 控制台：访问时弹出登录框，粘贴 token 即可（localStorage 记住）
+- WPF / Android：连接区新增「访问令牌」输入框，填写后保存
+- 每个用户只能看到/操作自己提交的任务；历史匿名任务仅关闭鉴权时可见
+- 公网部署：用 Nginx/Caddy 反代 HTTPS（网关只提供 HTTP），配合鉴权文件使用
+- 关闭鉴权：删除 `nodejs/data/auth.json` 后重启网关
